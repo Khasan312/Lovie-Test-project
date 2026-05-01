@@ -134,7 +134,7 @@ export default function DashboardPage() {
               <Plus size={16} /> New Request
             </Link>
             <button
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={async () => { await signOut({ redirect: false }); router.push("/login"); }}
               className="btn-secondary"
               style={{ padding: "10px", minWidth: "auto" }}
               id="sign-out-btn"
