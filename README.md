@@ -4,7 +4,7 @@
 
 ## 🚀 Live Demo
 
-- **URL**: *(to be added after Vercel deployment)*
+- **URL**: [https://interview-assignment-seven.vercel.app](https://interview-assignment-seven.vercel.app)
 
 ## ✨ Features
 

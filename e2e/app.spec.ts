@@ -1,42 +1,64 @@
 import { test, expect, type Page } from "@playwright/test";
 
-// Test users
+// Unique test run ID to avoid collisions across runs
+const RUN_ID = Date.now();
+
 const USER_A = {
   name: "Alice Test",
-  email: `alice_${Date.now()}@test.com`,
+  email: `alice_${RUN_ID}@test.com`,
   password: "password123",
 };
 
 const USER_B = {
   name: "Bob Test",
-  email: `bob_${Date.now()}@test.com`,
+  email: `bob_${RUN_ID}@test.com`,
   password: "password456",
 };
 
-async function registerUser(page: Page, user: typeof USER_A) {
-  await page.goto("/register");
-  await page.fill("#register-name", user.name);
-  await page.fill("#register-email", user.email);
-  await page.fill("#register-password", user.password);
-  await page.click("#register-submit");
-  await page.waitForURL("/dashboard", { timeout: 10000 });
+// Increase default timeout for slow Neon DB cold starts
+test.setTimeout(90_000);
+
+// ---------- helpers ----------
+
+async function registerViaAPI(baseURL: string, user: typeof USER_A) {
+  // retry up to 3 times for cold-start DB
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(`${baseURL}/api/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: user.name,
+          email: user.email,
+          password: user.password,
+        }),
+      });
+      if (res.ok || res.status === 409) return res; // 409 = already exists, that's fine
+    } catch {
+      // network error — wait and retry
+    }
+    await new Promise((r) => setTimeout(r, 3000));
+  }
+  throw new Error(`Failed to register ${user.email} after 3 attempts`);
 }
 
 async function loginUser(page: Page, user: typeof USER_A) {
   await page.goto("/login");
+  await page.waitForSelector("#login-email", { timeout: 15000 });
   await page.fill("#login-email", user.email);
   await page.fill("#login-password", user.password);
   await page.click("#login-submit");
-  await page.waitForURL("/dashboard", { timeout: 10000 });
+  // wait for redirect — URL will contain /dashboard
+  await page.waitForURL("**/dashboard", { timeout: 45000 });
 }
 
 async function logout(page: Page) {
   await page.click("#sign-out-btn");
-  await page.waitForURL("/login", { timeout: 10000 });
+  await page.waitForURL("**/login", { timeout: 15000 });
 }
 
 // ========= US1: Authentication Tests =========
-test.describe("US1: Authentication", () => {
+test.describe.serial("US1: Authentication", () => {
   test("should register a new user", async ({ page }) => {
     await page.goto("/register");
     await expect(page.locator("h2")).toContainText("Create Account");
@@ -46,7 +68,7 @@ test.describe("US1: Authentication", () => {
     await page.fill("#register-password", USER_A.password);
     await page.click("#register-submit");
 
-    await page.waitForURL("/dashboard", { timeout: 10000 });
+    await page.waitForURL("**/dashboard", { timeout: 45000 });
     await expect(page).toHaveURL(/dashboard/);
   });
 
@@ -57,7 +79,7 @@ test.describe("US1: Authentication", () => {
     await page.fill("#register-password", "password123");
     await page.click("#register-submit");
 
-    await expect(page.locator("text=Email already registered")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("text=Email already registered")).toBeVisible({ timeout: 15000 });
   });
 
   test("should login with valid credentials", async ({ page }) => {
@@ -71,7 +93,7 @@ test.describe("US1: Authentication", () => {
     await page.fill("#login-password", "wrongpassword");
     await page.click("#login-submit");
 
-    await expect(page.locator("text=Invalid email or password")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("text=Invalid email or password")).toBeVisible({ timeout: 15000 });
   });
 
   test("should logout successfully", async ({ page }) => {
@@ -81,184 +103,167 @@ test.describe("US1: Authentication", () => {
   });
 });
 
-// ========= US2: Create Payment Request =========
-test.describe("US2: Create Payment Request", () => {
-  test.beforeEach(async ({ page }) => {
-    // Register User B first
-    try {
-      await registerUser(page, USER_B);
-      await logout(page);
-    } catch {
-      // User B may already exist
-    }
+// ========= US2 – US8: Full Flow (serial) =========
+test.describe.serial("Full application flow", () => {
+  test("setup: register both users via API", async ({ page, baseURL }) => {
+    // Register both users (idempotent — ignores 409)
+    await registerViaAPI(baseURL!, USER_A);
+    await registerViaAPI(baseURL!, USER_B);
+
+    // Verify login works
     await loginUser(page, USER_A);
+    await expect(page).toHaveURL(/dashboard/);
   });
 
-  test("should create a payment request successfully", async ({ page }) => {
+  // ---- US2: Create Payment Request ----
+  test("US2: should create a payment request successfully", async ({ page }) => {
+    await loginUser(page, USER_A);
     await page.click("#new-request-btn");
-    await page.waitForURL("/request/new");
+    await page.waitForURL("**/request/new", { timeout: 15000 });
 
     await page.fill("#recipient-email", USER_B.email);
     await page.fill("#request-amount", "50.00");
     await page.fill("#request-note", "Dinner split");
     await page.click("#submit-request");
 
-    // Wait for success state
-    await expect(page.locator("text=Request Sent!")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Request Sent!")).toBeVisible({ timeout: 30000 });
     await expect(page.locator("#shareable-link")).toBeVisible();
   });
 
-  test("should validate self-request", async ({ page }) => {
+  test("US2: should validate self-request", async ({ page }) => {
+    await loginUser(page, USER_A);
     await page.goto("/request/new");
+    await page.waitForSelector("#recipient-email", { timeout: 15000 });
     await page.fill("#recipient-email", USER_A.email);
     await page.fill("#request-amount", "25.00");
     await page.click("#submit-request");
 
-    await expect(page.locator("text=You cannot send a request to yourself")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("text=You cannot send a request to yourself")).toBeVisible({ timeout: 15000 });
   });
 
-  test("should validate amount limits", async ({ page }) => {
+  test("US2: should validate amount limits", async ({ page }) => {
+    await loginUser(page, USER_A);
     await page.goto("/request/new");
+    await page.waitForSelector("#recipient-email", { timeout: 15000 });
     await page.fill("#recipient-email", USER_B.email);
+
+    // Remove browser-level max constraint so we can test our app-level validation
+    await page.locator("#request-amount").evaluate((el: HTMLInputElement) => {
+      el.removeAttribute("max");
+    });
     await page.fill("#request-amount", "10001");
     await page.click("#submit-request");
 
-    await expect(page.locator("#form-error")).toBeVisible({ timeout: 5000 });
+    await expect(page.locator("#form-error")).toBeVisible({ timeout: 15000 });
   });
-});
 
-// ========= US3: Dashboard =========
-test.describe("US3: Dashboard", () => {
-  test.beforeEach(async ({ page }) => {
+  // ---- US3: Dashboard ----
+  test("US3: should show outgoing requests tab", async ({ page }) => {
     await loginUser(page, USER_A);
-  });
-
-  test("should show outgoing requests tab", async ({ page }) => {
-    await expect(page.locator("#tab-outgoing")).toBeVisible();
+    await expect(page.locator("#tab-outgoing")).toBeVisible({ timeout: 15000 });
     await page.click("#tab-outgoing");
-    // Should see at least one outgoing request from previous tests
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(2000);
   });
 
-  test("should show incoming requests tab", async ({ page }) => {
+  test("US3: should show incoming requests tab", async ({ page }) => {
+    await loginUser(page, USER_A);
     await page.click("#tab-incoming");
     await page.waitForTimeout(1000);
-    // Tab should be active
     await expect(page.locator("#tab-incoming")).toHaveClass(/tab-active/);
   });
 
-  test("should filter by status", async ({ page }) => {
+  test("US3: should filter by status", async ({ page }) => {
+    await loginUser(page, USER_A);
     await page.selectOption("#status-filter", "PENDING");
     await page.waitForTimeout(1000);
   });
 
-  test("should search requests", async ({ page }) => {
-    await page.fill("#search-input", USER_B.email);
-    await page.waitForTimeout(500);
-  });
-});
-
-// ========= US4: Request Detail =========
-test.describe("US4: Request Detail View", () => {
-  test("should show request details with countdown", async ({ page }) => {
+  test("US3: should search requests", async ({ page }) => {
     await loginUser(page, USER_A);
-    // Click first request card
-    const card = page.locator("[id^='request-card-']").first();
-    if (await card.isVisible()) {
-      await card.click();
-      // Should see amount and status
-      await page.waitForTimeout(1000);
-      await expect(page.locator(".badge")).toBeVisible();
-    }
+    await page.fill("#search-input", USER_B.email);
+    await page.waitForTimeout(1000);
   });
-});
 
-// ========= US5: Payment Simulation =========
-test.describe("US5: Payment Simulation", () => {
-  test("should pay a request as recipient", async ({ page }) => {
-    // Login as User B (recipient)
+  // ---- US4: Request Detail View ----
+  test("US4: should show request details with countdown", async ({ page }) => {
+    await loginUser(page, USER_A);
+    await page.waitForTimeout(3000);
+    const card = page.locator("[id^='request-card-']").first();
+    await expect(card).toBeVisible({ timeout: 15000 });
+    await card.click();
+
+    await page.waitForTimeout(2000);
+    await expect(page.locator(".badge")).toBeVisible({ timeout: 15000 });
+  });
+
+  // ---- US5: Payment Simulation ----
+  test("US5: should pay a request as recipient", async ({ page }) => {
+    // Login as USER_B (the recipient)
     await loginUser(page, USER_B);
 
-    // Go to incoming tab
     await page.click("#tab-incoming");
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(3000);
 
-    // Click first pending request
     const card = page.locator("[id^='request-card-']").first();
-    if (await card.isVisible()) {
+    if (await card.isVisible({ timeout: 5000 }).catch(() => false)) {
       await card.click();
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(2000);
 
-      // Click pay
       const payBtn = page.locator("#pay-btn");
-      if (await payBtn.isVisible()) {
+      if (await payBtn.isVisible({ timeout: 5000 }).catch(() => false)) {
         await payBtn.click();
 
-        // Wait for payment processing (2-3 seconds)
-        await expect(page.locator("text=Processing payment")).toBeVisible({ timeout: 5000 });
-
-        // Wait for success
-        await expect(page.locator("text=Payment Sent!")).toBeVisible({ timeout: 10000 });
+        await expect(page.locator("text=Processing payment")).toBeVisible({ timeout: 15000 });
+        await expect(page.locator("text=Payment Sent!")).toBeVisible({ timeout: 30000 });
       }
     }
   });
-});
 
-// ========= US6: Decline & Cancel =========
-test.describe("US6: Decline & Cancel", () => {
-  test("should create and cancel a request as sender", async ({ page }) => {
+  // ---- US6: Decline & Cancel ----
+  test("US6: should create and cancel a request as sender", async ({ page }) => {
     await loginUser(page, USER_A);
 
-    // Create a new request to cancel
     await page.goto("/request/new");
+    await page.waitForSelector("#recipient-email", { timeout: 15000 });
     await page.fill("#recipient-email", USER_B.email);
     await page.fill("#request-amount", "10.00");
     await page.fill("#request-note", "Cancel test");
     await page.click("#submit-request");
-    await expect(page.locator("text=Request Sent!")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Request Sent!")).toBeVisible({ timeout: 30000 });
 
-    // View the request
     await page.click("#view-request-btn");
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(3000);
 
-    // Cancel it
     const cancelBtn = page.locator("#cancel-btn");
-    if (await cancelBtn.isVisible()) {
-      await cancelBtn.click();
-      // Confirm
-      await page.click("#confirm-cancel");
-      await page.waitForTimeout(1000);
-      await expect(page.locator(".badge-cancelled")).toBeVisible({ timeout: 5000 });
-    }
-  });
-});
+    await expect(cancelBtn).toBeVisible({ timeout: 15000 });
+    await cancelBtn.click();
 
-// ========= US8: Shareable Link =========
-test.describe("US8: Shareable Link", () => {
-  test("should show request details via shareable link", async ({ page }) => {
-    // Create a request first
+    await page.click("#confirm-cancel");
+    await page.waitForTimeout(2000);
+    await expect(page.locator(".badge-cancelled")).toBeVisible({ timeout: 15000 });
+  });
+
+  // ---- US8: Shareable Link ----
+  test("US8: should show request details via shareable link", async ({ page }) => {
     await loginUser(page, USER_A);
     await page.goto("/request/new");
+    await page.waitForSelector("#recipient-email", { timeout: 15000 });
     await page.fill("#recipient-email", USER_B.email);
     await page.fill("#request-amount", "75.00");
     await page.fill("#request-note", "Share test");
     await page.click("#submit-request");
-    await expect(page.locator("text=Request Sent!")).toBeVisible({ timeout: 10000 });
+    await expect(page.locator("text=Request Sent!")).toBeVisible({ timeout: 30000 });
 
-    // Get shareable link
-    const shareableLink = await page.locator("#shareable-link").inputValue();
+    const link = await page.locator("#shareable-link").inputValue();
 
-    // Open in new context (simulates incognito)
+    // Open in incognito context
     const context = await page.context().browser()!.newContext();
     const newPage = await context.newPage();
-    await newPage.goto(shareableLink);
-    await newPage.waitForTimeout(2000);
+    await newPage.goto(link);
+    await newPage.waitForTimeout(3000);
 
-    // Should show amount
-    await expect(newPage.locator("text=$75.00")).toBeVisible({ timeout: 5000 });
-
-    // Should show login button (not authenticated)
-    await expect(newPage.locator("#login-to-pay")).toBeVisible();
+    await expect(newPage.locator("text=$75.00")).toBeVisible({ timeout: 15000 });
+    await expect(newPage.locator("#login-to-pay")).toBeVisible({ timeout: 15000 });
 
     await context.close();
   });
