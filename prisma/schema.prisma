@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String           @id @default(cuid())
+  email        String           @unique
+  name         String?
+  passwordHash String
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  sentRequests     PaymentRequest[] @relation("SenderRequests")
+  receivedRequests PaymentRequest[] @relation("RecipientRequests")
+}
+
+model PaymentRequest {
+  id             String        @id @default(cuid())
+  senderId       String
+  sender         User          @relation("SenderRequests", fields: [senderId], references: [id])
+  recipientEmail String
+  recipientId    String?
+  recipient      User?         @relation("RecipientRequests", fields: [recipientId], references: [id])
+  amount         Decimal       @db.Decimal(10, 2)
+  note           String?
+  status         RequestStatus @default(PENDING)
+  shareableToken String        @unique @default(cuid())
+  createdAt      DateTime      @default(now())
+  expiresAt      DateTime
+  updatedAt      DateTime      @updatedAt
+
+  @@index([senderId])
+  @@index([recipientEmail])
+  @@index([status])
+  @@index([shareableToken])
+}
+
+enum RequestStatus {
+  PENDING
+  PAID
+  DECLINED
+  EXPIRED
+  CANCELLED
+}
