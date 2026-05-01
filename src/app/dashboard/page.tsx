@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Plus, Search, LogOut, Send, Inbox, Filter, ArrowRight, Clock } from "lucide-react";
 import { formatCurrency, timeAgo, getTimeRemaining } from "@/lib/utils";
-import type { PaymentRequestWithUsers, RequestStatus } from "@/types";
+import type { PaymentRequestWithUsers } from "@/types";
 
 const STATUS_OPTIONS = ["ALL", "PENDING", "PAID", "DECLINED", "EXPIRED", "CANCELLED"] as const;
 
@@ -94,6 +94,7 @@ export default function DashboardPage() {
       return;
     }
     if (status === "authenticated") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       fetchRequests();
     }
   }, [status, fetchRequests, router]);
@@ -118,7 +119,7 @@ export default function DashboardPage() {
   return (
     <div style={{ minHeight: "100vh" }}>
       {/* Navbar */}
-      <nav style={{ padding: "16px 0", borderBottom: "1px solid var(--border)", position: "sticky", top: 0, background: "rgba(10,10,10,0.9)", backdropFilter: "blur(20px)", zIndex: 40 }}>
+      <nav style={{ padding: "16px 0", borderBottom: "1px solid var(--border)", position: "sticky", top: 0, background: "rgba(255,255,255,0.9)", backdropFilter: "blur(20px)", zIndex: 40 }}>
         <div className="container" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <Link href="/dashboard" style={{ textDecoration: "none" }}>
             <h1 style={{ fontSize: "22px", fontWeight: 800 }}>

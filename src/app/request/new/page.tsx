@@ -1,13 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Send, DollarSign, Mail, FileText, ArrowLeft, Check, Copy, Loader2, ExternalLink } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 
 export default function NewRequestPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
   const [recipientEmail, setRecipientEmail] = useState("");
   const [amount, setAmount] = useState("");
@@ -18,9 +19,18 @@ export default function NewRequestPage() {
   const [success, setSuccess] = useState<any>(null);
   const [copied, setCopied] = useState(false);
 
-  if (!session) {
-    router.push("/login");
-    return null;
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      router.push("/login");
+    }
+  }, [status, router]);
+
+  if (status === "loading" || status === "unauthenticated") {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div className="spinner spinner-large" />
+      </div>
+    );
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -83,6 +93,15 @@ export default function NewRequestPage() {
           <p style={{ color: "var(--muted-foreground)", marginBottom: "24px" }}>
             Your payment request for <strong>${parseFloat(success.amount).toFixed(2)}</strong> has been sent to <strong>{success.recipientEmail}</strong>
           </p>
+
+          <div style={{ background: "white", padding: "12px", borderRadius: "12px", boxShadow: "0 4px 24px rgba(0,0,0,0.1)", display: "inline-block", marginBottom: "24px" }}>
+            <QRCodeSVG 
+              value={success.shareableLink} 
+              size={160} 
+              level="Q" 
+              includeMargin={false}
+            />
+          </div>
 
           <div style={{ background: "var(--accent)", padding: "16px", borderRadius: "10px", marginBottom: "24px" }}>
             <p style={{ fontSize: "12px", color: "var(--muted)", marginBottom: "8px", textTransform: "uppercase", fontWeight: 600 }}>Shareable Link</p>

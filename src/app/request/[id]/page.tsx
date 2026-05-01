@@ -5,6 +5,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Clock, DollarSign, User, FileText, Copy, Check, Loader2, Ban, XCircle, CreditCard } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { formatCurrency, formatDate, getTimeRemaining } from "@/lib/utils";
 import type { PaymentRequestWithUsers } from "@/types";
 
@@ -25,21 +26,7 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
   const [showConfirm, setShowConfirm] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [remaining, setRemaining] = useState<ReturnType<typeof getTimeRemaining> | null>(null);
-
-  useEffect(() => {
-    fetchRequest();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id]);
-
-  // Countdown timer
-  useEffect(() => {
-    if (request?.status === "PENDING") {
-      const update = () => setRemaining(getTimeRemaining(request.expiresAt));
-      update();
-      const timer = setInterval(update, 60000);
-      return () => clearInterval(timer);
-    }
-  }, [request]);
+  const [origin, setOrigin] = useState("");
 
   const fetchRequest = async () => {
     try {
@@ -54,6 +41,23 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
     }
   };
 
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOrigin(window.location.origin);
+    fetchRequest();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  // Countdown timer
+  useEffect(() => {
+    if (request?.status === "PENDING") {
+      const update = () => setRemaining(getTimeRemaining(request.expiresAt));
+      update();
+      const timer = setInterval(update, 60000);
+      return () => clearInterval(timer);
+    }
+  }, [request]);
+
   const handleAction = async (action: "pay" | "decline" | "cancel") => {
     setActionLoading(action);
     setShowConfirm(null);
@@ -63,6 +67,13 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
       if (res.ok) {
         if (action === "pay") {
           setPaymentSuccess(true);
+          const confetti = (await import("canvas-confetti")).default;
+          confetti({
+            particleCount: 150,
+            spread: 70,
+            origin: { y: 0.6 },
+            colors: ['#6366f1', '#a855f7', '#ec4899', '#22c55e']
+          });
           setTimeout(() => { setPaymentSuccess(false); fetchRequest(); }, 3000);
         } else {
           setRequest(data.request);
@@ -76,7 +87,8 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
   };
 
   const handleCopy = async () => {
-    const link = `${window.location.origin}/request/shared/${request?.shareableToken}`;
+    if (!origin) return;
+    const link = `${origin}/request/shared/${request?.shareableToken}`;
     await navigator.clipboard.writeText(link);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -223,15 +235,33 @@ export default function RequestDetailPage({ params }: { params: Promise<{ id: st
             )}
           </div>
 
-          {/* Shareable Link */}
-          <div style={{ background: "var(--accent)", padding: "16px", borderRadius: "10px", marginBottom: "24px" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: "12px", color: "var(--muted)", textTransform: "uppercase", fontWeight: 600 }}>Shareable Link</span>
-              <button onClick={handleCopy} className="btn-secondary" style={{ padding: "6px 12px", fontSize: "12px" }} id="copy-link-detail">
-                {copied ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy</>}
-              </button>
+          {/* Shareable Link & QR */}
+          {isSender && (
+            <div style={{ background: "var(--accent)", padding: "24px 16px", borderRadius: "10px", marginBottom: "24px", display: "flex", flexDirection: "column", alignItems: "center", gap: "16px" }}>
+              <div style={{ background: "white", padding: "12px", borderRadius: "12px", boxShadow: "0 4px 24px rgba(0,0,0,0.1)" }}>
+                {origin && request?.shareableToken ? (
+                  <QRCodeSVG 
+                    value={`${origin}/request/shared/${request.shareableToken}`} 
+                    size={160} 
+                    level="Q" 
+                    includeMargin={false}
+                  />
+                ) : (
+                  <div style={{ width: 160, height: 160, background: "#f0f0f0" }} />
+                )}
+              </div>
+              <p style={{ fontSize: "13px", color: "var(--muted-foreground)", textAlign: "center", marginBottom: "8px" }}>
+                Scan to pay or copy the link below
+              </p>
+              
+              <div style={{ width: "100%", display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--border)", paddingTop: "16px" }}>
+                <span style={{ fontSize: "12px", color: "var(--muted)", textTransform: "uppercase", fontWeight: 600 }}>Shareable Link</span>
+                <button onClick={handleCopy} className="btn-secondary" style={{ padding: "6px 12px", fontSize: "12px" }} id="copy-link-detail">
+                  {copied ? <><Check size={12} /> Copied</> : <><Copy size={12} /> Copy</>}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Action Buttons */}
           {isPending && (

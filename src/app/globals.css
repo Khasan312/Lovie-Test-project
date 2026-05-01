@@ -1,24 +1,24 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0a0a0a;
-  --foreground: #ededed;
-  --card: #141414;
-  --card-hover: #1a1a1a;
-  --border: #262626;
-  --border-hover: #333333;
-  --primary: #6366f1;
-  --primary-hover: #818cf8;
+  --background: #ffffff;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-hover: #f8fafc;
+  --border: #e2e8f0;
+  --border-hover: #cbd5e1;
+  --primary: #0546bf;
+  --primary-hover: #1fa0fd;
   --primary-foreground: #ffffff;
-  --success: #22c55e;
-  --success-bg: rgba(34, 197, 94, 0.1);
-  --warning: #eab308;
-  --warning-bg: rgba(234, 179, 8, 0.1);
+  --success: #00e0b8;
+  --success-bg: rgba(0, 224, 184, 0.1);
+  --warning: #f97316;
+  --warning-bg: rgba(249, 115, 22, 0.1);
   --danger: #ef4444;
   --danger-bg: rgba(239, 68, 68, 0.1);
-  --muted: #737373;
-  --muted-foreground: #a3a3a3;
-  --accent: #1e1e2e;
+  --muted: #64748b;
+  --muted-foreground: #475569;
+  --accent: #f1f5f9;
   --radius: 12px;
 }
 
@@ -29,7 +29,7 @@
 }
 
 html {
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 body {
@@ -43,21 +43,23 @@ body {
 
 /* Glass morphism card */
 .glass-card {
-  background: rgba(20, 20, 20, 0.8);
+  background: rgba(255, 255, 255, 0.8);
   backdrop-filter: blur(20px);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   transition: all 0.2s ease;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
 }
 
 .glass-card:hover {
   border-color: var(--border-hover);
-  background: rgba(26, 26, 26, 0.9);
+  background: rgba(255, 255, 255, 0.95);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
 }
 
 /* Gradient text */
 .gradient-text {
-  background: linear-gradient(135deg, #6366f1, #a855f7, #ec4899);
+  background: linear-gradient(135deg, #1fa0fd, #0546bf, #00e0b8);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -65,7 +67,7 @@ body {
 
 /* Button styles */
 .btn-primary {
-  background: linear-gradient(135deg, #6366f1, #7c3aed);
+  background: linear-gradient(135deg, #1fa0fd, #0546bf);
   color: white;
   border: none;
   border-radius: 10px;
@@ -81,9 +83,9 @@ body {
 }
 
 .btn-primary:hover {
-  background: linear-gradient(135deg, #818cf8, #8b5cf6);
+  background: linear-gradient(135deg, #38bdf8, #1d4ed8);
   transform: translateY(-1px);
-  box-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
+  box-shadow: 0 4px 20px rgba(5, 70, 191, 0.3);
 }
 
 .btn-primary:active {
@@ -115,7 +117,7 @@ body {
 
 .btn-secondary:hover {
   border-color: var(--border-hover);
-  background: var(--card);
+  background: var(--accent);
 }
 
 .btn-danger {
@@ -139,7 +141,7 @@ body {
 }
 
 .btn-success {
-  background: linear-gradient(135deg, #22c55e, #16a34a);
+  background: linear-gradient(135deg, #00e0b8, #059669);
   color: white;
   border: none;
   border-radius: 10px;
@@ -155,9 +157,9 @@ body {
 }
 
 .btn-success:hover {
-  background: linear-gradient(135deg, #4ade80, #22c55e);
+  background: linear-gradient(135deg, #34d399, #00e0b8);
   transform: translateY(-1px);
-  box-shadow: 0 4px 20px rgba(34, 197, 94, 0.3);
+  box-shadow: 0 4px 20px rgba(0, 224, 184, 0.3);
 }
 
 /* Input styles */
@@ -175,7 +177,7 @@ body {
 
 .input-field:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 3px rgba(31, 160, 253, 0.1);
 }
 
 .input-field::placeholder {
@@ -360,4 +362,93 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
+}
+
+/* ===== MOBILE RESPONSIVE ===== */
+
+/* Small phones (320px - 480px) */
+@media (max-width: 480px) {
+  .btn-primary, .btn-secondary, .btn-danger, .btn-success {
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+
+  .tab {
+    padding: 8px 14px;
+    font-size: 13px;
+  }
+
+  .badge {
+    font-size: 11px;
+    padding: 3px 8px;
+  }
+
+  .input-field {
+    padding: 10px 14px;
+    font-size: 14px;
+  }
+
+  .glass-card {
+    border-radius: 10px;
+  }
+
+  .modal-content {
+    padding: 24px 20px;
+    border-radius: 14px;
+  }
+
+  h1 { font-size: 20px !important; }
+  h2 { font-size: 22px !important; }
+}
+
+/* Touch-friendly: larger tap targets on mobile */
+@media (hover: none) and (pointer: coarse) {
+  .btn-primary, .btn-secondary, .btn-danger, .btn-success {
+    min-height: 44px;
+  }
+
+  .tab {
+    min-height: 44px;
+  }
+
+  .input-field {
+    min-height: 44px;
+  }
+
+  .glass-card:hover {
+    border-color: var(--border);
+    background: rgba(255, 255, 255, 0.8);
+  }
+
+  .glass-card:active {
+    border-color: var(--border-hover);
+    background: rgba(255, 255, 255, 0.95);
+    transform: scale(0.99);
+  }
+
+  .btn-primary:hover {
+    transform: none;
+    box-shadow: none;
+  }
+
+  .btn-primary:active {
+    transform: scale(0.97);
+  }
+}
+
+/* Landscape phone */
+@media (max-height: 500px) and (orientation: landscape) {
+  .modal-overlay {
+    align-items: flex-start;
+    padding-top: 20px;
+  }
+}
+
+/* Safe area for notched phones */
+@supports (padding: env(safe-area-inset-bottom)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
 }

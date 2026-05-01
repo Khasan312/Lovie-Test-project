@@ -55,6 +55,13 @@ export default function SharedRequestPage({ params }: { params: Promise<{ token:
       const res = await fetch(`/api/requests/${request.id}/pay`, { method: "POST" });
       if (res.ok) {
         setPaymentSuccess(true);
+        const confetti = (await import("canvas-confetti")).default;
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 },
+          colors: ['#6366f1', '#a855f7', '#ec4899', '#22c55e']
+        });
         setTimeout(() => {
           setPaymentSuccess(false);
           // Refresh
@@ -190,7 +197,7 @@ export default function SharedRequestPage({ params }: { params: Promise<{ token:
           )}
 
           {isPending && !session && (
-            <Link href="/login" className="btn-primary" style={{ width: "100%", padding: "14px", display: "flex", justifyContent: "center" }} id="login-to-pay">
+            <Link href={`/login?callbackUrl=/request/shared/${token}`} className="btn-primary" style={{ width: "100%", padding: "14px", display: "flex", justifyContent: "center" }} id="login-to-pay">
               <LogIn size={18} /> Log in to Pay
             </Link>
           )}
