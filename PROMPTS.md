@@ -66,10 +66,10 @@ The prompts below document how I directed the AI assistant throughout the projec
 
 ---
 
-## Phase 6: Fintech UI Enhancements
+## Phase 6: UI Enhancements
 
 **Prompt 15:**
-> Let's make the main dashboard more visually appealing, similar to popular fintech apps like PayPal or Venmo. Add a user greeting and implement a "Recent Contacts" feature as a horizontal carousel with circular avatars, so I can click on a friend and quickly send them a request (prefilling their email).
+> Let's make the main dashboard more visually appealing,   implement a "Recent Contacts" feature as a horizontal carousel with circular avatars, so I can click on a friend and quickly send them a request (prefilling their email).
 
 **Prompt 16:**
-> Let's further improve the dashboard by adding a notification bell (Actionable Alerts) next to the PayRequest logo. If the user has unpaid incoming requests (PENDING status), the bell should display a red badge with the number of requests. Clicking the bell should redirect the user to the "Incoming" tab filtered by "PENDING". The bell itself should always be visible.
+> Let's adding a notification bell (Actionable Alerts) next to the PayRequest logo. If the user has unpaid incoming requests (PENDING status), the bell should display a red badge with the number of requests. Clicking the bell should redirect the user to the "Incoming" tab filtered by "PENDING". 
