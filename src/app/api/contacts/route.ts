@@ -11,6 +11,10 @@ export async function GET() {
 
     const userId = session.user.id;
     const userEmail = session.user.email;
+    
+    if (!userEmail) {
+      return NextResponse.json({ error: "User email is required" }, { status: 400 });
+    }
 
     // Fetch recent payment requests involving the user
     const requests = await prisma.paymentRequest.findMany({
