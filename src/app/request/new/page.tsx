@@ -2,15 +2,17 @@
 
 import { useState, useEffect } from "react";
 import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Send, DollarSign, Mail, FileText, ArrowLeft, Check, Copy, Loader2, ExternalLink } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 
-export default function NewRequestPage() {
+function NewRequestForm() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [recipientEmail, setRecipientEmail] = useState("");
+  const searchParams = useSearchParams();
+  const [recipientEmail, setRecipientEmail] = useState(searchParams.get("email") || "");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -221,5 +223,17 @@ export default function NewRequestPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+export default function NewRequestPage() {
+  return (
+    <Suspense fallback={
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div className="spinner spinner-large" />
+      </div>
+    }>
+      <NewRequestForm />
+    </Suspense>
   );
 }

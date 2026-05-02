@@ -8,6 +8,8 @@ import { Plus, Search, LogOut, Send, Inbox, Filter, ArrowRight, Clock } from "lu
 import { formatCurrency, timeAgo, getTimeRemaining } from "@/lib/utils";
 import type { PaymentRequestWithUsers } from "@/types";
 
+type Contact = { email: string; name?: string; initial: string };
+
 const STATUS_OPTIONS = ["ALL", "PENDING", "PAID", "DECLINED", "EXPIRED", "CANCELLED"] as const;
 
 function StatusBadge({ status }: { status: string }) {
@@ -25,39 +27,43 @@ function StatusBadge({ status }: { status: string }) {
 function RequestCard({ request, type }: { request: PaymentRequestWithUsers; type: string }) {
   const router = useRouter();
   const amount = formatCurrency(request.amount);
-  const person = type === "outgoing" ? request.recipientEmail : (request.sender?.name || request.sender?.email);
+  const personName = type === "outgoing" ? (request.recipient?.name || request.recipientEmail) : (request.sender?.name || request.sender?.email);
+  const personEmail = type === "outgoing" ? request.recipientEmail : (request.sender?.email || "");
+  const initial = personName ? personName.charAt(0).toUpperCase() : "?";
   const remaining = request.status === "PENDING" ? getTimeRemaining(request.expiresAt) : null;
 
   return (
     <div
       className="glass-card"
-      style={{ padding: "20px", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "16px" }}
+      style={{ padding: "16px", cursor: "pointer", display: "flex", alignItems: "center", gap: "16px" }}
       onClick={() => router.push(`/request/${request.id}`)}
       id={`request-card-${request.id}`}
     >
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "8px", flexWrap: "wrap" }}>
-          <span style={{ fontSize: "20px", fontWeight: 800 }}>{amount}</span>
-          <StatusBadge status={request.status} />
-        </div>
-        <p style={{ fontSize: "14px", color: "var(--muted-foreground)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {type === "outgoing" ? "To: " : "From: "}{person}
-        </p>
-        {request.note && (
-          <p style={{ fontSize: "13px", color: "var(--muted)", marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            &quot;{request.note}&quot;
+      <div className="avatar avatar-md">{initial}</div>
+      
+      <div style={{ flex: 1, minWidth: 0, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ overflow: "hidden" }}>
+          <p style={{ fontWeight: 600, fontSize: "15px", color: "var(--foreground)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {personName}
           </p>
-        )}
-        <div style={{ display: "flex", gap: "12px", marginTop: "8px", fontSize: "12px", color: "var(--muted)" }}>
-          <span>{timeAgo(request.createdAt)}</span>
-          {remaining && !remaining.expired && (
-            <span className={remaining.total < 86400000 ? "countdown-urgent" : ""} style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-              <Clock size={12} /> {remaining.label}
-            </span>
+          <p style={{ fontSize: "13px", color: "var(--muted-foreground)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", display: "flex", alignItems: "center", gap: "4px" }}>
+            {type === "outgoing" ? <Send size={12}/> : <Inbox size={12}/>}
+            {type === "outgoing" ? "Sent to " : "Received from "}{personEmail}
+          </p>
+          {request.note && (
+            <p style={{ fontSize: "13px", color: "var(--muted)", marginTop: "4px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              &quot;{request.note}&quot;
+            </p>
           )}
         </div>
+        
+        <div style={{ textAlign: "right", flexShrink: 0, marginLeft: "12px" }}>
+          <div style={{ fontSize: "16px", fontWeight: 700, marginBottom: "4px" }}>
+            {type === "outgoing" ? "-" : "+"}{amount}
+          </div>
+          <StatusBadge status={request.status} />
+        </div>
       </div>
-      <ArrowRight size={18} color="var(--muted)" />
     </div>
   );
 }
@@ -69,6 +75,7 @@ export default function DashboardPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [requests, setRequests] = useState<PaymentRequestWithUsers[]>([]);
+  const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
 
   const fetchRequests = useCallback(async () => {
@@ -78,11 +85,19 @@ export default function DashboardPage() {
       if (statusFilter !== "ALL") params.set("status", statusFilter);
       if (search.trim()) params.set("search", search.trim());
 
-      const res = await fetch(`/api/requests?${params}`);
+      const [res, contactsRes] = await Promise.all([
+        fetch(`/api/requests?${params}`),
+        fetch("/api/contacts")
+      ]);
       const data = await res.json();
+      const contactsData = await contactsRes.json();
+      
       setRequests(data.requests || []);
+      if (contactsData.contacts) {
+        setContacts(contactsData.contacts);
+      }
     } catch (error) {
-      console.error("Failed to fetch requests:", error);
+      console.error("Failed to fetch data:", error);
     } finally {
       setLoading(false);
     }
@@ -146,8 +161,66 @@ export default function DashboardPage() {
       </nav>
 
       <main className="container" style={{ padding: "32px 16px" }}>
-        <h2 style={{ fontSize: "28px", fontWeight: 800, marginBottom: "8px" }}>Dashboard</h2>
-        <p style={{ color: "var(--muted-foreground)", marginBottom: "32px" }}>Manage your payment requests</p>
+        <h2 style={{ fontSize: "28px", fontWeight: 800, marginBottom: "8px" }}>
+          Hello, {session?.user?.name || "User"} 👋
+        </h2>
+        
+        {/* Quick Actions */}
+        <div style={{ display: "flex", gap: "12px", margin: "24px 0" }}>
+          <button className="btn-quick-action" onClick={() => router.push("/request/new")}>
+            <div className="avatar avatar-sm" style={{ background: "var(--accent)", color: "var(--primary)", marginBottom: "4px" }}>
+              <Plus size={16} />
+            </div>
+            Request
+          </button>
+          <button className="btn-quick-action" onClick={() => router.push("/dashboard")} style={{ opacity: 0.6 }}>
+            <div className="avatar avatar-sm" style={{ background: "var(--accent)", color: "var(--primary)", marginBottom: "4px" }}>
+              <Send size={16} />
+            </div>
+            Send
+          </button>
+          <button className="btn-quick-action" onClick={() => router.push("/dashboard")} style={{ opacity: 0.6 }}>
+            <div className="avatar avatar-sm" style={{ background: "var(--accent)", color: "var(--primary)", marginBottom: "4px" }}>
+              <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: "10px" }}>QR</span>
+            </div>
+            Scan
+          </button>
+        </div>
+
+        {/* Recent Contacts */}
+        {contacts.length > 0 && (
+          <div style={{ marginBottom: "32px" }}>
+            <h3 style={{ fontSize: "16px", fontWeight: 600, marginBottom: "12px", color: "var(--muted-foreground)" }}>Recent Contacts</h3>
+            <div className="horizontal-scroll">
+              <div 
+                style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", cursor: "pointer", width: "64px", flexShrink: 0 }}
+                onClick={() => router.push("/request/new")}
+              >
+                <div className="avatar avatar-lg" style={{ background: "var(--accent)", color: "var(--primary)" }}>
+                  <Search size={24} />
+                </div>
+                <span style={{ fontSize: "12px", textAlign: "center", color: "var(--primary)", fontWeight: 600 }}>New</span>
+              </div>
+              
+              {contacts.map((c, i) => (
+                <div 
+                  key={i} 
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", cursor: "pointer", width: "64px", flexShrink: 0 }}
+                  onClick={() => router.push(`/request/new?email=${encodeURIComponent(c.email)}`)}
+                >
+                  <div className="avatar avatar-lg">{c.initial}</div>
+                  <span style={{ fontSize: "12px", textAlign: "center", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", width: "100%" }}>
+                    {c.name ? c.name.split(" ")[0] : c.email.split("@")[0]}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "16px" }}>
+          <h3 style={{ fontSize: "20px", fontWeight: 700 }}>Activity</h3>
+        </div>
 
         {/* Tabs */}
         <div className="tab-container" style={{ marginBottom: "24px", width: "fit-content" }}>
