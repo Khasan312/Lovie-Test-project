@@ -129,7 +129,24 @@ export async function GET(request: NextRequest) {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json({ requests });
+    // Calculate actionable alerts (global count of unpaid incoming requests)
+    const alertAggregate = await prisma.paymentRequest.aggregate({
+      where: {
+        recipientEmail: session.user.email,
+        status: "PENDING",
+      },
+      _count: true,
+      _sum: {
+        amount: true,
+      },
+    });
+
+    const pendingAlert = {
+      count: alertAggregate._count,
+      total: alertAggregate._sum.amount ? Number(alertAggregate._sum.amount) : 0,
+    };
+
+    return NextResponse.json({ requests, pendingAlert });
   } catch (error) {
     console.error("List requests error:", error);
     return NextResponse.json(

@@ -39,7 +39,7 @@ The prompts below document how I directed the AI assistant throughout the projec
 > Check out lovie.co and style our app to match. Extract their color palette, typography, and component styles. I need a clean light theme: white background, their brand colors.
 
 **Prompt 9:**
-> The navbar and card backgrounds are hard to read, there are leftover dark theme styles. Switch everything to a proper light mode: white navbar with blur effect, visible card shadows/borders on white background.
+> The navbar and card backgrounds are hard to read, there are leftover dark theme styles. Switch everything to a proper light mode: white navbar with blur effect, visible card shadows/borders on white background, normal text contrast.
 
 ---
 
@@ -63,3 +63,13 @@ The prompts below document how I directed the AI assistant throughout the projec
 
 **Prompt 14:**
 > Deploy the final version to Vercel with all the changes.
+
+---
+
+## Phase 6: Fintech UI Enhancements
+
+**Prompt 15:**
+> Let's make the main dashboard more visually appealing, similar to popular fintech apps like PayPal or Venmo. Add a user greeting and implement a "Recent Contacts" feature as a horizontal carousel with circular avatars, so I can click on a friend and quickly send them a request (prefilling their email).
+
+**Prompt 16:**
+> Let's further improve the dashboard by adding a notification bell (Actionable Alerts) next to the PayRequest logo. If the user has unpaid incoming requests (PENDING status), the bell should display a red badge with the number of requests. Clicking the bell should redirect the user to the "Incoming" tab filtered by "PENDING". The bell itself should always be visible.

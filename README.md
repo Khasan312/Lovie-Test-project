@@ -17,6 +17,8 @@
 | ❌ **Decline/Cancel** | Recipients decline, senders cancel — with confirmation dialogs |
 | ⏰ **Auto-Expiration** | Requests expire after 7 days with countdown timers |
 | 🔗 **Shareable Links** | Unique links for sharing requests via messaging apps |
+| 👥 **Recent Contacts** | Horizontal carousel of recent contacts for quick 1-tap pre-filled requests |
+| 🔔 **Actionable Alerts** | Smart notification bell indicating unpaid incoming requests |
 | 📱 **Responsive Design** | Mobile-first design (375px → 1440px) |
 | 🎬 **E2E Tests** | Playwright tests with video recordings |
 

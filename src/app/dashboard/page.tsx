@@ -4,7 +4,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Search, LogOut, Send, Inbox, Filter, ArrowRight, Clock } from "lucide-react";
+import { Plus, Search, LogOut, Send, Inbox, Filter, ArrowRight, Clock, Bell } from "lucide-react";
 import { formatCurrency, timeAgo, getTimeRemaining } from "@/lib/utils";
 import type { PaymentRequestWithUsers } from "@/types";
 
@@ -76,6 +76,7 @@ export default function DashboardPage() {
   const [search, setSearch] = useState("");
   const [requests, setRequests] = useState<PaymentRequestWithUsers[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [pendingAlert, setPendingAlert] = useState<{ count: number, total: number } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchRequests = useCallback(async () => {
@@ -93,6 +94,10 @@ export default function DashboardPage() {
       const contactsData = await contactsRes.json();
       
       setRequests(data.requests || []);
+      if (data.pendingAlert) {
+        setPendingAlert(data.pendingAlert);
+      }
+      
       if (contactsData.contacts) {
         setContacts(contactsData.contacts);
       }
@@ -136,15 +141,40 @@ export default function DashboardPage() {
       {/* Navbar */}
       <nav style={{ padding: "16px 0", borderBottom: "1px solid var(--border)", position: "sticky", top: 0, background: "rgba(255,255,255,0.9)", backdropFilter: "blur(20px)", zIndex: 40 }}>
         <div className="container" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <Link href="/dashboard" style={{ textDecoration: "none" }}>
-            <h1 style={{ fontSize: "22px", fontWeight: 800 }}>
-              <span className="gradient-text">Pay</span>Request
-            </h1>
-          </Link>
+          <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+            <Link href="/dashboard" style={{ textDecoration: "none" }}>
+              <h1 style={{ fontSize: "22px", fontWeight: 800, margin: 0 }}>
+                <span className="gradient-text">Pay</span>Request
+              </h1>
+            </Link>
+          </div>
           <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
             <span style={{ fontSize: "14px", color: "var(--muted-foreground)", display: "none" }} className="hidden-mobile">
               {session?.user?.email}
             </span>
+            
+            <div 
+              style={{ position: "relative", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", width: "36px", height: "36px", borderRadius: "50%", background: "var(--accent)", color: "var(--foreground)" }}
+              onClick={() => {
+                if (pendingAlert && pendingAlert.count > 0) {
+                  setTab("incoming");
+                  setStatusFilter("PENDING");
+                  document.getElementById("tab-incoming")?.scrollIntoView({ behavior: "smooth" });
+                } else {
+                  setTab("incoming");
+                  document.getElementById("tab-incoming")?.scrollIntoView({ behavior: "smooth" });
+                }
+              }}
+              title={pendingAlert && pendingAlert.count > 0 ? `You have ${pendingAlert.count} unpaid requests` : "No new notifications"}
+            >
+              <Bell size={18} />
+              {pendingAlert && pendingAlert.count > 0 && (
+                <span style={{ position: "absolute", top: "-2px", right: "-2px", background: "#ea580c", color: "white", fontSize: "10px", fontWeight: 800, borderRadius: "10px", padding: "2px 6px", border: "2px solid white" }}>
+                  {pendingAlert.count}
+                </span>
+              )}
+            </div>
+
             <Link href="/request/new" className="btn-primary" style={{ padding: "10px 20px", fontSize: "13px" }} id="new-request-btn">
               <Plus size={16} /> New Request
             </Link>
@@ -164,28 +194,6 @@ export default function DashboardPage() {
         <h2 style={{ fontSize: "28px", fontWeight: 800, marginBottom: "8px" }}>
           Hello, {session?.user?.name || "User"} 👋
         </h2>
-        
-        {/* Quick Actions */}
-        <div style={{ display: "flex", gap: "12px", margin: "24px 0" }}>
-          <button className="btn-quick-action" onClick={() => router.push("/request/new")}>
-            <div className="avatar avatar-sm" style={{ background: "var(--accent)", color: "var(--primary)", marginBottom: "4px" }}>
-              <Plus size={16} />
-            </div>
-            Request
-          </button>
-          <button className="btn-quick-action" onClick={() => router.push("/dashboard")} style={{ opacity: 0.6 }}>
-            <div className="avatar avatar-sm" style={{ background: "var(--accent)", color: "var(--primary)", marginBottom: "4px" }}>
-              <Send size={16} />
-            </div>
-            Send
-          </button>
-          <button className="btn-quick-action" onClick={() => router.push("/dashboard")} style={{ opacity: 0.6 }}>
-            <div className="avatar avatar-sm" style={{ background: "var(--accent)", color: "var(--primary)", marginBottom: "4px" }}>
-              <span style={{ fontFamily: "monospace", fontWeight: 900, fontSize: "10px" }}>QR</span>
-            </div>
-            Scan
-          </button>
-        </div>
 
         {/* Recent Contacts */}
         {contacts.length > 0 && (
